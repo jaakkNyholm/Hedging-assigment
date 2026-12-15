@@ -1,7 +1,3 @@
-% REPORT TEMPLATE: formulas, tables and figures are in place.
-% Everything in red is yours to write. Replace each \todo{...} with your own text.
-% To compile in Overleaf: Menu > Main document > report_template.tex
-% The report is finished when there is no red text left.
 \documentclass[11pt,a4paper]{article}
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
@@ -14,7 +10,6 @@
 \usepackage{hyperref}
 \graphicspath{{figures/}}
 
-\newcommand{\todo}[1]{{\color{red}\textbf{[Write here]} #1\par}}
 \newcommand{\Rep}{\mathrm{Rep}}
 
 \title{Hedging Call Options with Real Data}
@@ -30,13 +25,6 @@
 %======================================================================
 This report is our submission to the hedging assignment of the course TU-E2211 Financial Risk Management I. We hedge call options on the exchange-traded fund XLE with delta, delta-vega and delta-gamma hedging, and compare how accurate the strategies are with different rehedging frequencies.
 
-
-
-
-
-
-
-
 \subsection{Data}
 
 The underlying asset is the Energy Select Sector SPDR ETF (ticker XLE), an exchange-traded fund that holds US energy companies. Daily closing prices of XLE and daily bid and ask prices of the options were downloaded from Refinitiv Workspace \cite{refinitiv}. We chose XLE because we were interested in the energy sector and wanted a liquid underlying asset. As an exchange-traded fund it gives exposure to the whole sector.
@@ -51,7 +39,7 @@ Each hedge starts about 45 calendar days before expiry and ends on the expiry da
 
 Table~\ref{tab:expiries} lists the options. The strikes follow the price of XLE, so the distance between the strike and the price is roughly the same for every expiry, but the strike itself is not.
 
-The instructions suggest using the same strike price for all ten expiries. However, we chose each strike relative to the spot price at the start of the hedge, because XLE traded between about \$45 and \$70 during the period. A call with a strike of \$45 would have been at the money in our first hedge, but deep in the money by the last one, when XLE was at about \$65. Choosing the strikes this way keeps the ten hedges comparable, although the strike itself differs between expiries.
+The instructions \cite{assignment} suggest using the same strike price for all ten expiries. However, we chose each strike relative to the spot price at the start of the hedge, because XLE traded between about \$45 and \$70 during the period. A call with a strike of \$45 would have been at the money in our first hedge, but deep in the money by the last one, when XLE was at about \$65. Choosing the strikes this way keeps the ten hedges comparable, although the strike itself differs between expiries.
 
 \begin{table}[htbp]
     \centering
@@ -111,7 +99,7 @@ The accuracy of a hedge with $n$ daily price changes is measured by the mean squ
 \end{equation}
 We also report $\mathrm{RMSE} = \sqrt{E}$, which is in dollars. ``No hedge'' is the same calculation with $\alpha = \eta = 0$.
 
-We consider the square error in this report because positive and negative daily errors would otherwise cancel. We chose to use the square instead of the more obvious $|A|$ because the square error penalizes outliers more heavily. Using the second moment over mean absolute error is standard in finance applications.
+We use the squared error in this report because positive and negative daily errors would otherwise cancel. We chose the square instead of the more obvious $|A|$ because it penalizes outliers more heavily. Using the second moment instead of the mean absolute error is standard in finance applications.
 
 
 \textbf{Rehedging.} The holdings $\alpha$ and $\eta$ are updated every day, every second day or once a week (every fifth trading day). The error is measured every day in all cases.
@@ -129,12 +117,7 @@ The figures in this section follow one example, the ATM call with strike 46 that
     \label{fig:prices}
 \end{figure}
 
-
-
-From \ref{fig:prices} we see that while the option is ATM or near it, the values of the stock and the call track each other closely. The replicating option corresponds to vega hedging discussed in \ref{Delta-vega}. It is a call option on the same underlying and the same strike price but a maturity month later. When later in february the call is deeply ITM, the implied volatilities of the two options diverge. This is due to a large bid-ask spread in the hedged option.
-
-
-
+From Figure~\ref{fig:prices} we see that XLE rose from about \$46 to \$55, so the call, which started at the money, was deep in the money at the end. While the option is near the money, the implied volatilities of the hedged call and the replicating option track each other closely. The replicating option is used in delta-vega hedging, discussed in Section~\ref{Delta-vega}. It is a call option on the same underlying with the same strike price but a maturity one month later. From the end of January, when the call is deep in the money, the implied volatilities of the two options diverge. This is probably largely due to the wide bid-ask spread of the hedged option: on 30 January its bid was \$5.20 and its ask \$6.75.
 
 \subsection{Delta hedging a single option}
 
@@ -166,7 +149,7 @@ $t_6$ & 01-14 & 48.06 & 2.855 & 24.4 & 0.745 & 0.579 & $0.845$ & $0.614$ & $0.23
 \end{table}
 
 
-We see that the error is significantly higher on the last day, because the call price increased significantly while the rehedging only happened during the last day. Also the implied volatility increased, which is something that the $\Delta-$hedge does not consider. This motivated us to implement the vega-hedging in \ref{Delta-vega}.
+We see that the error is significantly higher on the last day, $t_6$. The price of XLE increased significantly, but the hedge still used the delta from $t_4$, because the next rehedging only happened at the end of $t_6$. The implied volatility also increased, which is something that the delta hedge does not consider. This motivated us to implement the delta-vega hedging in Section~\ref{Delta-vega}.
 
 
 \begin{figure}[htbp]
@@ -176,7 +159,7 @@ We see that the error is significantly higher on the last day, because the call 
     \label{fig:deltadaily}
 \end{figure}
 
-From \ref{fig:deltadaily} we see that at the start when volatility is low and relatively constant the hedge performs well. Later when volatility increases and is non constant, the hedging performs worse. This is also predicted in the theory and addressed in the next section.
+From Figure~\ref{fig:deltadaily} we see that at the start, when the implied volatility is low and relatively constant, the hedge performs well. Later, when the volatility increases and is no longer constant, the hedge performs worse. This is also predicted by theory and addressed in the next section.
 
 \FloatBarrier
 \subsection{Delta-vega hedging a single option}\label{Delta-vega}
@@ -187,17 +170,17 @@ In delta-vega hedging, the replicating portfolio also contains the replicating o
     \alpha &= \Delta^{BS} - \frac{\kappa^{BS}}{\kappa^{\Rep}}\, \Delta^{\Rep} = \Delta^{BS} - \eta\, \Delta^{\Rep}. \label{eq:alpha}
 \end{align}
 
-We hold \(\alpha\) rather than \(\Delta_{BS}\) shares because the replicating option already contributes to the portfolio's delta. Therefore, we must adjust the number of shares to account for the option's delta exposure and avoid over-hedging.
+We hold \(\alpha\) rather than \(\Delta^{BS}\) shares because the replicating option already contributes to the portfolio's delta. Therefore, we must adjust the number of shares to account for the option's delta exposure and avoid over-hedging.
 
-Using equation (10):
+Using equation~\eqref{eq:alpha}:
 
 \[
-\alpha = \Delta_{BS} - \eta\Delta_{Rep}
+\alpha = \Delta^{BS} - \eta\, \Delta^{\Rep}
 = 0.500 - 0.786 \cdot 0.522
 \approx 0.090.
 \]
 
-Since OP is long a call, it has positive delta and vega. To hedge these exposures, we take short positions in both the replicating option (\(\eta < 0\)) and the underlying shares (\(\alpha < 0\)). The short option offsets the positive vega, while the short shares offset the remaining positive delta.
+Since $OP$ is long a call, it has positive delta and vega. To hedge these exposures, we take short positions in both the replicating option and the underlying shares. Because $RE$ is defined as a portfolio held short, positive values of $\eta$ and $\alpha$ mean short positions, so the signs are correct. The short option offsets the positive vega, while the short shares offset the remaining positive delta.
 
 \begin{figure}[htbp]
     \centering
@@ -206,7 +189,7 @@ Since OP is long a call, it has positive delta and vega. To hedge these exposure
     \label{fig:holdings}
 \end{figure}
 
-The delta--vega holdings jump in February because the implied volatilities of the two options change significantly and differently. The hedged call's implied volatility rises sharply (from around $50\%$ to over $80\%$), while the replicating option's volatility increases only moderately (to around $40\%$). Therefore, larger adjustments to the hedge positions are needed to maintain delta--vega neutrality.
+The delta-vega holdings jump in February because the implied volatilities of the two options change significantly and differently. The hedged call's implied volatility rises sharply (from around $50\%$ to over $80\%$), while the replicating option's volatility increases only moderately (to around $40\%$). Therefore, larger adjustments to the hedge positions are needed to maintain delta-vega neutrality.
 
 \begin{figure}[htbp]
     \centering
@@ -216,7 +199,7 @@ The delta--vega holdings jump in February because the implied volatilities of th
 \end{figure}
 
 
-Figure 4 shows that delta-vega hedging does not significantly improve the hedging performance compared to delta hedging. The main issue is that the underlying assumption of equal changes in the implied volatilities of the two options does not hold in practice, as shown in Figure 1. Therefore, the delta-vega hedge may not perform as expected.
+Figure~\ref{fig:daily} shows that delta-vega hedging does not significantly improve the hedging performance compared to delta hedging. The main issue is that the underlying assumption of equal changes in the implied volatilities of the two options does not hold here, as shown in Figure~\ref{fig:prices}. Therefore, the delta-vega hedge does not perform as well as expected.
 
 \FloatBarrier
 \subsection{Delta-gamma hedging a single option}
@@ -230,7 +213,7 @@ Delta-gamma hedging uses the same replicating option, but matches gamma instead 
 Delta hedging only protects against small changes in the price of the underlying, whereas gamma hedging also reduces the risk when the price movements are large. This is because when the price moves, the delta of the option also changes. Gamma measures how quickly delta changes with respect to the price, so removing the gamma of the hedged position reduces this risk. This should help most when rehedging is done rarely. With frequent rehedging, the number of shares is usually corrected before the price has moved far. With weekly rehedging, the price has more time to move, so delta can drift further from the hedge before it is corrected.
 
 
-Near expiry, the delta of the call approaches a step function: 1 above the strike and 0 below it. Gamma is the slope of the delta, so it becomes very large near the strike price and zero elsewhere. The gamme of the replicating option changes less, because it still has a month left before maturity. In our example, XLE ended at about \$55, far above the strike of \$46. Therefore $\Gamma^{BS}$ and $\eta$ fall to zero in Figure 3, $\alpha$ approaches 1, and the hedge becomes an ordinary delta hedge. In Figure 4, delta-gamma hedging follows the option well in January, but its error reaches \$1.19 on 30 January, compared with \$0.67 for delta hedging. At that point $\alpha$ was close to zero, so the hedge depended almost entirely on the replicating option, whose price did not follow the jump in the price of the call.
+Near expiry, the delta of the call approaches a step function: 1 above the strike and 0 below it. Gamma is the slope of the delta, so it becomes very large near the strike price and goes to zero elsewhere. The gamma of the replicating option changes less, because it still has a month left before maturity. In our example, XLE ended at about \$55, far above the strike of \$46. Therefore $\Gamma^{BS}$ and $\eta$ fall to zero in Figure~\ref{fig:holdings}, $\alpha$ approaches 1, and the hedge becomes an ordinary delta hedge. In Figure~\ref{fig:daily}, delta-gamma hedging follows the option well in January, but its error reaches \$1.19 on 30 January, compared with \$0.67 for delta hedging. At that point $\alpha$ was close to zero, so the hedge depended almost entirely on the replicating option, whose price did not follow the jump in the price of the call.
 
 \FloatBarrier
 \subsection{Hedging accuracy compared}
@@ -243,9 +226,7 @@ Near expiry, the delta of the call approaches a step function: 1 above the strik
 \end{figure}
 
 
-In \ref{fig:cumulative} we notice that, as expected, hedging reduced our profit when the call price increased. This is expected because hedging would have also reduced our losses in case the call price would have decreased. In this cumulative plot we see that the differences between the hedging strategies become insignificant compared to the price of the hedged call option.
-
-
+In Figure~\ref{fig:cumulative} we notice that hedging removed most of the profit when the call price increased. This is expected, because hedging would also have reduced our losses if the call price had decreased. We also see that the differences between the hedging strategies are small compared to the change in the value of the unhedged call.
 
 \begin{figure}[htbp]
     \centering
@@ -254,7 +235,7 @@ In \ref{fig:cumulative} we notice that, as expected, hedging reduced our profit 
     \label{fig:july}
 \end{figure}
 
-When comparing hedging performances between figures \ref{fig:july} and \ref{fig:daily} with expiries in July or February, we observe that all the strategies performed better in July. This is due to the fact that volatility was greater and more variable in February. Tables~\ref{tab:esingle} and~\ref{tab:rsingle} summarise all ten expiries, and Figure~\ref{fig:accuracy} shows each of them.
+When comparing Figures~\ref{fig:july} and~\ref{fig:daily}, which show the expiries in July and February, we observe that all the strategies performed better in July. This is probably because the implied volatility rose much higher and varied more in February. Tables~\ref{tab:esingle} and~\ref{tab:rsingle} summarize all ten expiries, and Figure~\ref{fig:accuracy} shows each of them.
 
 \begin{table}[htbp]
     \centering
@@ -322,7 +303,7 @@ When comparing hedging performances between figures \ref{fig:july} and \ref{fig:
 \end{figure}
 
 
-\ref{tab:rsingle} concerns the statistical performances of the strategies. In it we notice that the delta-vega hedge performs approximately equivalently with the delta-hedge. The delta-gamma-hedge performs worse than both in each of the situations. However considering the standard deviations, the sample size is not enough to conlude whether one strategy is better than another. In \ref{fig:accuracy} and \ref{tab:esingle} we notice that the rehedging frequency does not significantly affect the mean performance of the strategies. Contrary to the theory, this is implies that most of the risk is mitigated by delta-hedging in our setup. 
+Table~\ref{tab:rsingle} summarizes the statistical performance of the strategies. The delta-vega hedge performs approximately as well as the delta hedge. The delta-gamma hedge has a larger mean error than both for each of the three calls. However, considering the standard deviations, ten expiries are not enough to conclude that one strategy is better than another. The unhedged error is largest for the ITM call, because its delta is the highest. In Figure~\ref{fig:accuracy} and Table~\ref{tab:esingle} we notice that the rehedging frequency has little effect on the mean performance of the strategies, although in theory more frequent rehedging should reduce the error. This suggests that most of the remaining error comes from other sources than the time between rehedges, such as noise in the option prices.
 
 Table~\ref{tab:last} repeats the calculation with last-trade prices instead of bid-ask midpoints. The days and strikes differ slightly, because different prices are missing.
 
@@ -343,11 +324,11 @@ Table~\ref{tab:last} repeats the calculation with last-trade prices instead of b
     \end{tabular}
 \end{table}
 
-From \ref{tab:last} we notice that switching the price information affects the option based strategies more heavily than the delta-hedge. This dependence and sensitivity to price data also adds to our reluctance to conclude a best strategy.
+From Table~\ref{tab:last} we notice that switching the price data affects the option-based strategies more heavily than the delta hedge. This sensitivity to the price data also adds to our reluctance to name a best strategy.
 
 
 \FloatBarrier
-\subsection{Effect of adding transaction costs - Kasperi}
+\subsection{Effect of adding transaction costs}
 
 Every purchase or sale of shares and replicating options costs a share $c$ of its value. The cost on day $i$ is
 \begin{equation}
@@ -402,7 +383,7 @@ The portfolio is a butterfly made of three calls with the same expiry and strike
 \begin{equation}
     OP = C(K_1) - 2\,C(K_2) + C(K_3).
 \end{equation}
-An investor who buys a butterfly portfolio expects the price of the underlying asset to finish near $K_2$. This is likelier to happen when it has a low volatility. The Greeks of a portfolio are the sums of the Greeks of its options, for example
+An investor who buys a butterfly portfolio expects the price of the underlying asset to finish near $K_2$. This is more likely when volatility is low. The Greeks of a portfolio are the sums of the Greeks of its options, for example
 \begin{equation}
     \Delta_{OP} = \Delta(K_1) - 2\,\Delta(K_2) + \Delta(K_3),
     \label{eq:portfoliodelta}
@@ -416,11 +397,11 @@ and in the same way for $\kappa_{OP}$ and $\Gamma_{OP}$. The example is the butt
     \label{fig:bprices}
 \end{figure}
 
-
+In Figure~\ref{fig:bprices}, the value of the butterfly rises quickly just before expiry, because XLE returns close to the middle strike when there is little time left for it to move away again.
 
 \subsection{Delta hedging a portfolio of options}
 
-The replicating portfolio contains $\alpha = \Delta_{OP}$ shares. \ref{fig:bdelta} illustrates the performance of the delta-hedge. We notice that during the first days the replicating portfolio stays nearly constant while original portfolio varies. This happens due to the deltas of the options forming the butterfly having opposite signs and cancelling the effects.
+The replicating portfolio contains $\alpha = \Delta_{OP}$ shares. Figure~\ref{fig:bdelta} illustrates the performance of the delta hedge. We notice that during the first days the value of the replicating portfolio stays nearly constant while the original portfolio varies. This happens because the long and short calls in the butterfly have position deltas of opposite signs, which largely cancel each other.
 
 \begin{figure}[htbp]
     \centering
@@ -428,11 +409,6 @@ The replicating portfolio contains $\alpha = \Delta_{OP}$ shares. \ref{fig:bdelt
     \caption{Delta hedging the butterfly with daily rehedging: daily changes in $OP$ and $RE$ (top) and the hedging error $A$ (bottom). Expiry 17 July 2026.}
     \label{fig:bdelta}
 \end{figure}
-
-
-
-
-
 
 \FloatBarrier
 \subsection{Delta-vega hedging a portfolio of options}
@@ -450,7 +426,7 @@ Delta-gamma hedging uses $\eta = \Gamma_{OP} / \Gamma^{\Rep}$ instead.
     \label{fig:bholdings}
 \end{figure}
 
-Unlike a single call option---whose vega ($\kappa^{\text{Rep}}$) and gamma ($\Gamma^{\text{Rep}}$) are strictly positive, ensuring $\eta > 0$ a butterfly spread combines long and short positions, causing its net vega ($\kappa_{OP}$) and gamma ($\Gamma_{OP}$) to change sign with the underlying price and making $\eta$ fluctuate between positive (short) and negative (long) values. For a long butterfly, when XLE is close to the middle strike, the position benefits from price stability and thus has negative vega ($\kappa_{OP} < 0$), leading to $\eta < 0$ (buying replicating options). Conversely, when XLE moves far from the middle strike, the position benefits from larger price swings toward the center and its vega turns positive ($\kappa_{OP} > 0$), resulting in $\eta > 0$ (shorting replicating options). Near expiry, delta-gamma hedging becomes highly unstable because option gamma spikes sharply near the strikes and drops rapidly to zero away from them, causing extreme jumps in the ratio $\eta = \Gamma_{OP}/\Gamma^{\text{Rep}}$ and the corresponding share hedge $\alpha$.
+For a single long call, vega ($\kappa^{BS}$) and gamma ($\Gamma^{BS}$) are strictly positive, which ensures $\eta > 0$. A butterfly, in contrast, combines long and short positions, so its net vega ($\kappa_{OP}$) and gamma ($\Gamma_{OP}$) change sign with the underlying price, and $\eta$ fluctuates between positive (short) and negative (long) values, as Figure~\ref{fig:bholdings} shows. For a long butterfly, when XLE is close to the middle strike, the position benefits from price stability and thus has negative vega ($\kappa_{OP} < 0$), leading to $\eta < 0$ (buying replicating options). Conversely, when XLE moves far from the middle strike, the position benefits from larger price swings toward the center and its vega turns positive ($\kappa_{OP} > 0$), resulting in $\eta > 0$ (shorting replicating options). Near expiry, delta-gamma hedging becomes highly unstable because option gamma spikes sharply near the strikes and drops rapidly to zero away from them, causing extreme jumps in the ratio $\eta = \Gamma_{OP}/\Gamma^{\Rep}$ and the corresponding share hedge $\alpha$.
 
 \begin{figure}[htbp]
     \centering
@@ -459,7 +435,7 @@ Unlike a single call option---whose vega ($\kappa^{\text{Rep}}$) and gamma ($\Ga
     \label{fig:bdaily}
 \end{figure}
 
-Adding the replicating option does not meaningfully improve the hedge in Figure 12, as the daily hedging errors ($A$) for the delta, delta-vega, and delta-gamma strategies remain nearly identical throughout most of the period, and delta-gamma hedging even produces a larger error spike right before expiry due to gamma instability. Using only one replicating option for three calls with different strikes is not enough to fully replicate the portfolio's risk profile. A single replicating option provides only one additional degree of freedom---allowing the hedger to neutralize either vega or gamma, but not both simultaneously---while leaving higher-order sensitivities (such as vanna, volga, and volatility skew across the three strikes) unhedged.
+Adding the replicating option does not meaningfully improve the hedge in Figure~\ref{fig:bdaily}, as the daily hedging errors ($A$) for the delta, delta-vega, and delta-gamma strategies remain nearly identical throughout most of the period, and delta-gamma hedging even produces a larger error spike right before expiry due to gamma instability. Using only one replicating option for three calls with different strikes is not enough to fully replicate the portfolio's risk profile. A single replicating option provides only one additional degree of freedom---allowing the hedger to neutralize either vega or gamma, but not both simultaneously---while leaving higher-order sensitivities (such as vanna, volga, and volatility skew across the three strikes) unhedged.
 
 \FloatBarrier
 \subsection{Error in the value of the replicating portfolio}
@@ -508,17 +484,17 @@ Tables~\ref{tab:ebutterfly} and~\ref{tab:rbutterfly} show the results over all n
 \end{table}
 
 
-In Figure 13, cumulative hedging errors remain relatively close to zero for most of the period before surging sharply near expiry, while Tables 7 and 8 show that adding a replicating option fails to improve performance over simple delta hedging (with delta-gamma actually producing a higher MSE of $0.483$ and RMSE of $\$0.63$ than the unhedged position's $\$0.59$). Compared to single calls in Table 4---where daily delta and delta-vega hedging remove roughly $54\%$ to $69\%$ of the risk (\textit{Risk left} between $0.31$ and $0.46$)---hedging the butterfly removes almost no risk: delta hedging removes only $10\%$ (\textit{Risk left} $= 0.90$), delta-vega removes $8\%$ ($0.92$), and delta-gamma increases risk by $3\%$ ($1.03$). The butterfly is much harder to hedge because its net delta exposure is already largely offset by combining long and short calls (leaving a low unhedged RMSE of $\$0.59$), so discrete rehedging errors and model misspecifications dominate. Furthermore, using a single replicating option cannot capture the non-linear payoff and volatility skew across three different strikes simultaneously, while sharp gamma spikes near the middle strike close to expiry cause unstable hedge ratios that amplify hedging errors.
+In Figure~\ref{fig:bcumulative}, cumulative hedging errors remain relatively close to zero for most of the period before growing sharply near expiry, while Tables~\ref{tab:ebutterfly} and~\ref{tab:rbutterfly} show that adding a replicating option fails to improve performance over simple delta hedging. Delta-gamma hedging even has a higher mean $E$ (0.483) and mean RMSE (\$0.63) than the unhedged position (0.400 and \$0.59). Compared to the single calls in Table~\ref{tab:rsingle}---where daily delta and delta-vega hedging remove roughly $54\%$ to $69\%$ of the risk (\textit{Risk left} between $0.31$ and $0.46$)---hedging the butterfly removes almost no risk: delta hedging removes only $10\%$ (\textit{Risk left} $= 0.90$), delta-vega removes $8\%$ ($0.92$), and delta-gamma increases risk by $3\%$ ($1.03$). The butterfly is much harder to hedge because its net delta is already largely offset by combining long and short calls, so there is little price risk left for the shares to remove. Its unhedged RMSE is still \$0.59, almost the same as for the ATM call. Much of this probably comes from the bid-ask noise of three option prices: with last-trade prices, the RMSE of delta hedging falls from \$0.55 to \$0.28 (Table~\ref{tab:last}). Furthermore, using a single replicating option cannot capture the non-linear payoff and volatility skew across three different strikes simultaneously, while sharp gamma spikes near the middle strike close to expiry cause unstable hedge ratios that amplify hedging errors.
 
 %======================================================================
-\section{Conclusions - Kasperi}
+\section{Conclusions}
 %======================================================================
 
-\todo{Your main conclusions: which strategy worked best, how much did the rehedging frequency and the strike matter, and what happened when costs were added? Where did the results differ from theory?}
+Delta hedging worked well for single calls. With daily rehedging, it reduced the mean RMSE by 64--69\%, and the result was similar for the ATM, OTM and ITM calls. Delta-vega hedging was about as accurate as delta hedging, and which of the two was better depended on whether we used bid-ask midpoints or last-trade prices. Delta-gamma hedging had the largest mean error of the three strategies. The butterfly was much harder to hedge: delta hedging reduced its mean RMSE only from \$0.59 to \$0.55.
 
-\todo{Limitations. Choose the ones that matter most and say how they affect your results: wide bid-ask spreads; missing implied volatilities; only ten expiries, whose hedging periods overlap; strikes that are not the same for every expiry, and in March, May (ITM) and June (OTM) equal the ATM strike; Black--Scholes assumes European options without dividends, but XLE options are American and XLE pays dividends; a constant interest rate.}
+Some results differed from theory. Rehedging more often reduced the error of delta hedging only slightly, and hedging a second risk with the replicating option did not clearly improve the hedge. A likely reason is noise in the option prices, because the more complex strategies also depend on the price of the replicating option. With transaction costs of 5\%, the costs removed almost all of the benefit of hedging.
 
-\todo{What would you do differently, or try next?}
+The most important limitation is the quality of the data. Some bid-ask spreads were wide, and on some days the implied volatility could not be solved. In March, May and June, the ITM or OTM call also had the same strike as the ATM call, so these are not separate observations. Ten expiries are too few for strong statistical conclusions, especially as the hedging periods overlap. In addition, the Black--Scholes model assumes European options without dividends, whereas XLE options are American and XLE pays dividends. With more time, we would use more expiries, test different times to maturity, and use different transaction costs for shares and options.
 
 %======================================================================
 \begin{thebibliography}{9}
@@ -541,7 +517,6 @@ Refinitiv Workspace (2026). Daily prices of XLE and XLE options. Downloaded 15 D
 
 \end{thebibliography}
 
-\todo{Add the course book or lecture slides if you use them, and cite them in the text.}
 
 %======================================================================
 \appendix
@@ -554,11 +529,8 @@ The code is submitted as separate files:
     \item \texttt{option\_ric\_tools.py}: helper file provided by the course for finding the option codes in Refinitiv.
 \end{itemize}
 
-\todo{If the course requires it, state here how you used AI tools.}
-
-
-\section{AI-tools}
-AI-tools were used for coding, plotting and formating the report.
+\section{Use of AI tools}
+AI tools were used for coding, plotting and formatting the report, and for drafting and editing parts of the text.
 
 
 \end{document}
