@@ -1,5 +1,6 @@
 \documentclass{article}
 \usepackage{graphicx} % Required for inserting images
+\graphicspath{{figures/}}
 
 \title{edging assigment}
 \author{jaakko nyholm}
@@ -13,13 +14,55 @@
 
 \section{Delta hedging}
 
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.85\textwidth]{1_prices_and_volatility.png}
+    \caption{Stock price, value of the hedged position and implied volatilities of the hedged and replicating options. XLE ATM call, expiry 20 February 2026.}
+    \label{fig:prices}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{2_daily_changes_and_errors.png}
+    \caption{Daily changes in the original portfolio OP and the replicating portfolio RE for each strategy, and the daily hedging errors $A_i$. XLE ATM call, expiry 20 February 2026, daily rehedging.}
+    \label{fig:daily}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{4_cumulative_error.png}
+    \caption{Cumulative hedging error (change in OP minus change in RE) before transaction costs. XLE ATM call, expiry 20 February 2026, daily rehedging.}
+    \label{fig:cumulative}
+\end{figure}
+
 \section{Delta-vega hedging}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{3_holdings.png}
+    \caption{Holdings in the replicating portfolio: shares $\alpha$ and replicating options $\eta$. XLE ATM call, expiry 20 February 2026, daily rehedging.}
+    \label{fig:holdings}
+\end{figure}
 
 \section{Delta-Gamma hedging}
 
 \section{Transaction costs}
 
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{6_transaction_costs.png}
+    \caption{RMSE without costs, total cost per hedge and RMSE with costs (5\% of traded value) for the ATM call, averaged over the expiries.}
+    \label{fig:costs}
+\end{figure}
+
 \section{Portfolio of options}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{5_accuracy.png}
+    \caption{Hedging error (RMSE) by position, strategy and rehedging frequency. Each dot is one expiry and the black line is the average.}
+    \label{fig:accuracy}
+\end{figure}
 
 \section{Delta hedging a portfolio of options}
 

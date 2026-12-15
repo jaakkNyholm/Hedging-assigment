@@ -1,0 +1,15 @@
+# Never commit the Refinitiv app key
+refinitiv_app_key.txt
+
+# Licensed Refinitiv prices
+hedging_data/
+XLE_options.csv
+XLE_stock.csv
+
+# Local files
+.venv/
+hedging_results*/
+*_hedging_results*.zip
+__pycache__/
+.ipynb_checkpoints/
+.DS_Store
