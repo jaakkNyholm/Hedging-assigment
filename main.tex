@@ -19,9 +19,7 @@ This is the submission of Kasperi Blomberg, Kirill Saukkonen and Jaakko Nyholm t
 
 
 
-\section{Single option}
-
-\subsection{Delta hedging a single option}
+\section{Delta hedging}
 
 \begin{figure}[htbp]
     \centering
@@ -44,7 +42,7 @@ This is the submission of Kasperi Blomberg, Kirill Saukkonen and Jaakko Nyholm t
     \label{fig:cumulative}
 \end{figure}
 
-\subsection{Delta-vega hedging a single option}
+\section{Delta-vega hedging}
 
 \begin{figure}[htbp]
     \centering
@@ -53,16 +51,9 @@ This is the submission of Kasperi Blomberg, Kirill Saukkonen and Jaakko Nyholm t
     \label{fig:holdings}
 \end{figure}
 
-\subsection{Hedging accuracy compared}
+\section{Delta-Gamma hedging}
 
-\begin{figure}[htbp]
-    \centering
-    \includegraphics[width=\textwidth]{5_accuracy.png}
-    \caption{Hedging error (RMSE) by position, strategy and rehedging frequency. Each dot is one expiry and the black line is the average.}
-    \label{fig:accuracy}
-\end{figure}
-
-\subsection{Effect of adding transaction costs}
+\section{Transaction costs}
 
 \begin{figure}[htbp]
     \centering
@@ -73,14 +64,16 @@ This is the submission of Kasperi Blomberg, Kirill Saukkonen and Jaakko Nyholm t
 
 \section{Portfolio of options}
 
-\subsection{Delta hedging a portfolio of options}
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{5_accuracy.png}
+    \caption{Hedging error (RMSE) by position, strategy and rehedging frequency. Each dot is one expiry and the black line is the average.}
+    \label{fig:accuracy}
+\end{figure}
 
-\subsection{Delta-vega hedging a portfolio of options}
+\section{Delta hedging a portfolio of options}
 
-\subsection{Error in the value of the replicating portfolio}
+\section{}
 
-\section{References}
-
-\section{Appendix: Python code}
 
 \end{document}
