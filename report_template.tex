@@ -1,0 +1,532 @@
+% REPORT TEMPLATE: formulas, tables and figures are in place.
+% Everything in red is yours to write. Replace each \todo{...} with your own text.
+% To compile in Overleaf: Menu > Main document > report_template.tex
+% The report is finished when there is no red text left.
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{parskip}
+\usepackage[section]{placeins}
+\usepackage{hyperref}
+\graphicspath{{figures/}}
+
+\newcommand{\todo}[1]{{\color{red}\textbf{[Write here]} #1\par}}
+\newcommand{\Rep}{\mathrm{Rep}}
+
+\title{Hedging Call Options with Real Data}
+\author{Jaakko Nyholm, Kirill Saukkonen, Kasperi Blomberg}
+\date{December 2026}
+
+\begin{document}
+
+\maketitle
+
+%======================================================================
+\section{Introduction}
+%======================================================================
+
+This report is our submission to the hedging assignment of the course TU-E2211 Financial Risk Management I. We hedge call options on the exchange-traded fund XLE with delta, delta-vega and delta-gamma hedging, and compare how accurate the strategies are with different rehedging frequencies.
+
+\todo{Two or three sentences: why do banks and investors hedge options, and what do you want to find out? End with one sentence on your main result.}
+
+\subsection{Data}
+
+The underlying asset is the Energy Select Sector SPDR ETF (ticker XLE), an exchange-traded fund that holds US energy companies. Daily closing prices of XLE and daily bid and ask prices of the options were downloaded from Refinitiv Workspace \cite{refinitiv}.
+
+\todo{Why did you choose XLE?}
+
+Each hedge starts about 45 calendar days before expiry and ends on the expiry day. We repeat it for ten consecutive monthly expiries, from February to November 2026. We start in February because XLE had a 2-for-1 share split on 5 December 2025 \cite{occ}, which falls inside the 45-day period before the January expiry. We hedge four positions:
+\begin{itemize}
+    \item \textbf{ATM call:} strike close to the price of XLE on the first day of the hedge
+    \item \textbf{OTM call:} strike about 5\% above that price
+    \item \textbf{ITM call:} strike about 5\% below that price
+    \item \textbf{Butterfly:} long one call about 5\% below, short two calls close to, and long one call about 5\% above that price.
+\end{itemize}
+
+Table~\ref{tab:expiries} lists the options. The strikes follow the price of XLE, so the distance between the strike and the price is roughly the same for every expiry, but the strike itself is not.
+
+\todo{The instructions suggest the same strike price for all ten expiries. Explain why you kept the distance to the price constant instead. XLE traded between about \$45 and \$70 during the period.}
+
+\begin{table}[htbp]
+    \centering
+    \caption{Options used. The price of XLE is from the first day of the ATM hedge. The replicating option has the strike of the hedged call, or the middle strike of the butterfly. The April butterfly was left out because too many prices were missing.}
+    \label{tab:expiries}
+    \small
+    \begin{tabular}{llccccc}
+        \hline
+        Expiry & Replicating & XLE & ATM & OTM & ITM & Butterfly \\
+        $T$ & expiry $T_2$ & price (\$) & strike & strike & strike & strikes \\
+        \hline
+2026-02-20 & 2026-03-20 & 45.64 & 46 & 47 & 43 & 43 / 45 / 47 \\
+2026-03-20 & 2026-04-17 & 51.67 & 50 & 55 & 50 & 48 / 51 / 54 \\
+2026-04-17 & 2026-05-15 & 56.52 & 56 & 59 & 54 & -- \\
+2026-05-15 & 2026-06-18 & 61.26 & 60 & 65 & 60 & 57 / 60 / 63 \\
+2026-06-18 & 2026-07-17 & 59.39 & 60 & 60 & 55 & 54 / 57 / 60 \\
+2026-07-17 & 2026-08-21 & 57.96 & 58 & 61 & 55 & 55 / 58 / 61 \\
+2026-08-21 & 2026-09-18 & 54.64 & 55 & 56 & 51 & 52 / 55 / 58 \\
+2026-09-18 & 2026-10-16 & 58.52 & 59 & 61 & 56 & 54 / 57 / 60 \\
+2026-10-16 & 2026-11-20 & 64.77 & 65 & 68 & 62 & 62 / 65 / 68 \\
+2026-11-20 & 2026-12-18 & 63.75 & 64 & 66 & 61 & 61 / 64 / 67 \\
+        \hline
+    \end{tabular}
+\end{table}
+
+The option price is the midpoint of the bid and ask quotes. A day is left out if the price of any option in the hedge is missing. If the implied volatility cannot be solved, the value from the previous day is used. This happened 41 times over 327 trading days for the ATM calls, 13 times over 313 days for the OTM calls and 90 times over 325 days for the ITM calls, counting both the hedged and the replicating option.
+
+\subsection{Method}
+
+\textbf{Black--Scholes model.} The price of a European call with strike $K$ and expiry $T$ is \cite{blackscholes}
+\begin{equation}
+    C^{BS} = S_t N(d_1) - K e^{-r(T-t)} N(d_2),
+\end{equation}
+\begin{equation}
+    d_1 = \frac{\ln(S_t/K) + (r + \sigma^2/2)(T-t)}{\sigma\sqrt{T-t}}, \qquad d_2 = d_1 - \sigma\sqrt{T-t}.
+\end{equation}
+The implied volatility is the value of $\sigma$ for which $C^{BS}$ equals the market price. It is solved for every option on every day. The risk-free rate is $r = 4.25\%$, the 3-month US Treasury bill rate on 10 December 2026 \cite{fred}, and dividends are ignored.
+
+The Greeks used in the hedges are
+\begin{align}
+    \Delta &= \frac{\partial C^{BS}}{\partial S} = N(d_1), \label{eq:delta} \\
+    \kappa &= \frac{\partial C^{BS}}{\partial \sigma} = S_t \sqrt{T-t}\, N'(d_1), \label{eq:vega} \\
+    \Gamma &= \frac{\partial^2 C^{BS}}{\partial S^2} = \frac{N'(d_1)}{S_t \sigma \sqrt{T-t}}. \label{eq:gamma}
+\end{align}
+
+\textbf{Portfolios.} The original portfolio $OP$ is a long position in the option. The replicating portfolio $RE$ is held short. It contains $\alpha$ shares and $\eta$ replicating options $C^{\Rep}$, which have the same strike but expire one month later.
+
+\textbf{Hedging error.} The error on day $i$ is the change in $OP$ minus the change in $RE$:
+\begin{equation}
+    A_i = (OP_{i+1} - OP_i) - \alpha_i (S_{i+1} - S_i) - \eta_i (C^{\Rep}_{i+1} - C^{\Rep}_i).
+    \label{eq:error}
+\end{equation}
+The accuracy of a hedge with $n$ daily price changes is measured by the mean squared error
+\begin{equation}
+    E = \frac{1}{n} \sum_{i=0}^{n-1} A_i^2 .
+    \label{eq:mse}
+\end{equation}
+We also report $\mathrm{RMSE} = \sqrt{E}$, which is in dollars. ``No hedge'' is the same calculation with $\alpha = \eta = 0$.
+
+\todo{Asked in the instructions: why do we compute the sum of $A^2$ and not the sum of $A$?}
+
+\textbf{Rehedging.} The holdings $\alpha$ and $\eta$ are updated every day, every second day or once a week (every fifth trading day). The error is measured every day in all cases.
+
+%======================================================================
+\section{Single option}
+%======================================================================
+
+The figures in this section follow one example, the ATM call with strike 46 that expires on 20 February 2026. Figure~\ref{fig:prices} shows the price of XLE, the price of the call and the implied volatilities.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.8\textwidth]{1_prices_and_volatility.png}
+    \caption{Price of XLE, value of the hedged call, and implied volatilities of the hedged call and the replicating option. ATM call, expiry 20 February 2026.}
+    \label{fig:prices}
+\end{figure}
+
+\todo{Describe Figure~\ref{fig:prices}. What happened to XLE, and is the call still at the money at the end? When do the two implied volatilities stop moving together, and what could explain it? Useful fact: on 30 January the bid was \$5.20 and the ask \$6.75, while the last trade was at \$5.29.}
+
+\subsection{Delta hedging a single option}
+
+In delta hedging, the replicating portfolio contains only shares:
+\begin{equation}
+    \alpha = \Delta, \qquad \eta = 0 .
+\end{equation}
+
+Table~\ref{tab:example} shows the first days of the hedge when it is rehedged every second day. On day $t_0$ the call costs \$1.275 and its delta is 0.500, so we sell 0.500 shares short. This amount is held until $t_2$, when it is changed to the new delta.
+
+\begin{table}[htbp]
+    \centering
+    \caption{First days of delta hedging the ATM call (strike 46, expiry 20 February 2026), rehedged every second day. ``Held'' is the number of shares sold short during the day that ends on the date shown.}
+    \label{tab:example}
+    \small
+    \begin{tabular}{lccccccccc}
+        \hline
+        Day & Date & $S$ & $C$ & IV (\%) & $\Delta$ & Held & $dOP$ & $dRE$ & $A$ \\
+        \hline
+$t_0$ & 01-06 & 45.64 & 1.275 & 20.8 & 0.500 & -- & -- & -- & -- \\
+$t_1$ & 01-07 & 45.13 & 1.000 & 20.5 & 0.436 & 0.500 & $-0.275$ & $-0.255$ & $-0.020$ \\
+$t_2$ & 01-08 & 46.55 & 1.815 & 22.0 & 0.603 & 0.500 & $0.815$ & $0.710$ & $0.105$ \\
+$t_3$ & 01-09 & 46.67 & 1.850 & 21.7 & 0.618 & 0.603 & $0.035$ & $0.072$ & $-0.037$ \\
+$t_4$ & 01-12 & 46.34 & 1.635 & 22.4 & 0.579 & 0.603 & $-0.215$ & $-0.199$ & $-0.016$ \\
+$t_5$ & 01-13 & 47.00 & 2.010 & 22.1 & 0.655 & 0.579 & $0.375$ & $0.382$ & $-0.007$ \\
+$t_6$ & 01-14 & 48.06 & 2.855 & 24.4 & 0.745 & 0.579 & $0.845$ & $0.614$ & $0.231$ \\
+        \hline
+    \end{tabular}
+\end{table}
+
+\todo{Walk through one row of Table~\ref{tab:example} in your own words. Why is the error on $t_6$ larger than on the other days?}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.85\textwidth]{atm_feb_delta_daily.png}
+    \caption{Delta hedging with daily rehedging: daily changes in $OP$ and $RE$ (top) and the hedging error $A$ (bottom). ATM call, expiry 20 February 2026.}
+    \label{fig:deltadaily}
+\end{figure}
+
+\todo{Analyse Figure~\ref{fig:deltadaily}. How well does $RE$ follow $OP$? When are the errors largest? According to theory, the hedge is perfect only if trading is continuous and volatility is constant. Which of these fails here?}
+
+\FloatBarrier
+\subsection{Delta-vega hedging a single option}
+
+In delta-vega hedging, the replicating portfolio also contains the replicating option, so that it offsets changes in both the price and the volatility:
+\begin{align}
+    \eta &= \frac{\partial C^{BS}/\partial \sigma}{\partial C^{\Rep}/\partial \sigma} = \frac{\kappa^{BS}}{\kappa^{\Rep}}, \label{eq:eta} \\
+    \alpha &= \Delta^{BS} - \frac{\kappa^{BS}}{\kappa^{\Rep}}\, \Delta^{\Rep} = \Delta^{BS} - \eta\, \Delta^{\Rep}. \label{eq:alpha}
+\end{align}
+
+\todo{Asked in the instructions: why do we hold $\alpha$ and not $\Delta$ shares in delta-vega hedging? Use equation~\eqref{eq:alpha}. On the first day of the example, $\Delta^{BS} = 0.500$, $\Delta^{\Rep} = 0.522$ and $\eta = 0.786$, which gives $\alpha = 0.090$.}
+
+\todo{Asked in the instructions: check that the signs of $\alpha$ and $\eta$ are correct. Explain why both are short positions when $OP$ is long a call.}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.85\textwidth]{3_holdings.png}
+    \caption{Shares $\alpha$ (top) and replicating options $\eta$ (bottom) sold short, with daily rehedging. ATM call, expiry 20 February 2026.}
+    \label{fig:holdings}
+\end{figure}
+
+\todo{Analyse Figure~\ref{fig:holdings}. Why does $\Delta$ approach 1? Why do the delta-vega holdings jump in February? Compare with the implied volatilities in Figure~\ref{fig:prices}.}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.8\textwidth]{2_daily_changes_and_errors.png}
+    \caption{Daily changes in $OP$ and $RE$ for each strategy, and the hedging errors $A$. ATM call, expiry 20 February 2026, daily rehedging.}
+    \label{fig:daily}
+\end{figure}
+
+\todo{Analyse the delta-vega panel of Figure~\ref{fig:daily}. Is the fit better than with delta hedging? The strategy assumes that the two implied volatilities change by the same amount. Was that true here?}
+
+\FloatBarrier
+\subsection{Delta-gamma hedging a single option}
+
+Delta-gamma hedging uses the same replicating option, but matches gamma instead of vega:
+\begin{equation}
+    \eta = \frac{\Gamma^{BS}}{\Gamma^{\Rep}}, \qquad \alpha = \Delta^{BS} - \eta\, \Delta^{\Rep}.
+    \label{eq:deltagamma}
+\end{equation}
+
+\todo{What risk does gamma hedging remove that delta hedging leaves? Why should it help most when rehedging is rare?}
+
+\todo{Analyse the delta-gamma lines in Figures~\ref{fig:holdings} and~\ref{fig:daily}. Use equation~\eqref{eq:gamma} to explain what happens to $\Gamma^{BS}$ and $\eta$ near expiry, when $T - t$ is small but the replicating option still has a month left.}
+
+\FloatBarrier
+\subsection{Hedging accuracy compared}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.85\textwidth]{4_cumulative_error.png}
+    \caption{Cumulative change in $OP$ minus $RE$, before transaction costs. ATM call, expiry 20 February 2026, daily rehedging.}
+    \label{fig:cumulative}
+\end{figure}
+
+\todo{Analyse Figure~\ref{fig:cumulative}. The unhedged call gained value. What did the hedges do to this gain, and is that what a hedge should do?}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.8\textwidth]{atm_jul_daily.png}
+    \caption{The same comparison as in Figure~\ref{fig:daily} for the ATM call with strike 58, expiry 17 July 2026.}
+    \label{fig:july}
+\end{figure}
+
+\todo{Compare July (Figure~\ref{fig:july}) with February (Figure~\ref{fig:daily}). The scales are different. Why did hedging work better in July?}
+
+Tables~\ref{tab:esingle} and~\ref{tab:rsingle} summarise all ten expiries, and Figure~\ref{fig:accuracy} shows each of them.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Mean squared error $E$ for single calls: average over the expiries, with the standard deviation in parentheses.}
+    \label{tab:esingle}
+    \begin{tabular}{lccc}
+        \hline
+        & Daily & Every 2nd day & Weekly \\
+        \hline
+\multicolumn{4}{l}{\textbf{ATM call} (10 expiries)} \\
+\quad No hedge & 0.408 (0.248) & 0.408 (0.248) & 0.408 (0.248) \\
+\quad Delta & 0.066 (0.079) & 0.067 (0.080) & 0.072 (0.081) \\
+\quad Delta-vega & 0.083 (0.111) & 0.078 (0.102) & 0.088 (0.105) \\
+\quad Delta-gamma & 0.133 (0.152) & 0.122 (0.154) & 0.138 (0.176) \\
+\hline
+\multicolumn{4}{l}{\textbf{OTM call} (10 expiries)} \\
+\quad No hedge & 0.262 (0.219) & 0.262 (0.219) & 0.262 (0.219) \\
+\quad Delta & 0.032 (0.035) & 0.034 (0.037) & 0.038 (0.040) \\
+\quad Delta-vega & 0.033 (0.033) & 0.035 (0.033) & 0.034 (0.032) \\
+\quad Delta-gamma & 0.082 (0.067) & 0.087 (0.073) & 0.066 (0.047) \\
+\hline
+\multicolumn{4}{l}{\textbf{ITM call} (10 expiries)} \\
+\quad No hedge & 0.596 (0.300) & 0.596 (0.300) & 0.596 (0.300) \\
+\quad Delta & 0.058 (0.034) & 0.061 (0.034) & 0.063 (0.034) \\
+\quad Delta-vega & 0.088 (0.094) & 0.080 (0.065) & 0.107 (0.090) \\
+\quad Delta-gamma & 0.210 (0.166) & 0.173 (0.138) & 0.210 (0.161) \\
+\hline
+    \end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+    \centering
+    \caption{RMSE in dollars with daily rehedging. ``Risk left'' is the RMSE divided by the RMSE without a hedge, averaged over the expiries. The last column counts the expiries in which the strategy had a smaller error than delta hedging.}
+    \label{tab:rsingle}
+    \begin{tabular}{lcccc}
+        \hline
+        & Mean RMSE & SD of RMSE & Risk left & Better than delta \\
+        \hline
+\multicolumn{5}{l}{\textbf{ATM call}} \\
+\quad No hedge & 0.61 & 0.21 & 1.00 & -- \\
+\quad Delta & 0.22 & 0.14 & 0.34 & -- \\
+\quad Delta-vega & 0.23 & 0.18 & 0.34 & 6 of 10 \\
+\quad Delta-gamma & 0.30 & 0.21 & 0.46 & 2 of 10 \\
+\hline
+\multicolumn{5}{l}{\textbf{OTM call}} \\
+\quad No hedge & 0.46 & 0.25 & 1.00 & -- \\
+\quad Delta & 0.15 & 0.09 & 0.37 & -- \\
+\quad Delta-vega & 0.16 & 0.09 & 0.46 & 6 of 10 \\
+\quad Delta-gamma & 0.26 & 0.13 & 0.90 & 2 of 10 \\
+\hline
+\multicolumn{5}{l}{\textbf{ITM call}} \\
+\quad No hedge & 0.75 & 0.20 & 1.00 & -- \\
+\quad Delta & 0.23 & 0.08 & 0.31 & -- \\
+\quad Delta-vega & 0.26 & 0.14 & 0.35 & 4 of 10 \\
+\quad Delta-gamma & 0.42 & 0.20 & 0.55 & 1 of 10 \\
+\hline
+    \end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.9\textwidth]{5_accuracy.png}
+    \caption{RMSE by position, strategy and rehedging frequency. Each dot is one expiry and the black line is the average.}
+    \label{fig:accuracy}
+\end{figure}
+
+\todo{\textbf{Strategies:} how much of the risk does each strategy remove? Is the order what theory predicts? Look at the standard deviations and the last column of Table~\ref{tab:rsingle} before you call one strategy better than another.}
+
+\todo{\textbf{Rehedging frequency:} theory says that more frequent rehedging reduces the error. How large is the effect here, compared with the standard deviations?}
+
+\todo{\textbf{Strikes:} how do the ATM, OTM and ITM calls differ, with and without a hedge? Why is the unhedged error largest for the ITM call?}
+
+Table~\ref{tab:last} repeats the calculation with last-trade prices instead of bid-ask midpoints. The days and strikes differ slightly, because different prices are missing.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Mean RMSE in dollars with daily rehedging, using two different option prices.}
+    \label{tab:last}
+    \begin{tabular}{lcccccc}
+        \hline
+        & \multicolumn{3}{c}{Midpoint of bid and ask} & \multicolumn{3}{c}{Last trade} \\
+        & Delta & D-vega & D-gamma & Delta & D-vega & D-gamma \\
+        \hline
+        ATM call & 0.220 & 0.234 & 0.305 & 0.177 & 0.175 & 0.224 \\
+        OTM call & 0.155 & 0.162 & 0.257 & 0.121 & 0.103 & 0.150 \\
+        ITM call & 0.229 & 0.264 & 0.417 & 0.240 & 0.211 & 0.309 \\
+        Butterfly & 0.550 & 0.567 & 0.633 & 0.281 & 0.288 & 0.323 \\
+        \hline
+    \end{tabular}
+\end{table}
+
+\todo{What changes in Table~\ref{tab:last} when the price changes? What does this say about comparing delta and delta-vega hedging with this data?}
+
+\FloatBarrier
+\subsection{Effect of adding transaction costs}
+
+Every purchase or sale of shares and replicating options costs a share $c$ of its value. The cost on day $i$ is
+\begin{equation}
+    \mathrm{cost}_i = c \left( |\alpha_i - \alpha_{i-1}|\, S_i + |\eta_i - \eta_{i-1}|\, C^{\Rep}_i \right),
+    \label{eq:cost}
+\end{equation}
+where $\alpha_{-1} = \eta_{-1} = 0$, so setting up the hedge is included. Closing the hedge on the last day is also included. The RMSE with costs is calculated from $A_i - \mathrm{cost}_i$. The instructions suggest $c = 5\%$. Table~\ref{tab:costs} also shows lower costs.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Transaction costs for the ATM call, average over the ten expiries, in dollars. The call is worth \$2.29 on average when the hedge starts, and its RMSE without a hedge is \$0.61.}
+    \label{tab:costs}
+    \small
+    \begin{tabular}{llccccc}
+        \hline
+        & & \multicolumn{3}{c}{Total cost per hedge} & \multicolumn{2}{c}{RMSE} \\
+        Strategy & Rehedging & $c = 0.1\%$ & $c = 1\%$ & $c = 5\%$ & no costs & $c = 5\%$ \\
+        \hline
+Delta & Daily & 0.17 & 1.68 & 8.42 & 0.22 & 0.59 \\
+ & Every 2nd day & 0.13 & 1.34 & 6.71 & 0.22 & 0.58 \\
+ & Weekly & 0.11 & 1.14 & 5.72 & 0.24 & 0.58 \\
+\hline
+Delta-vega & Daily & 0.24 & 2.41 & 12.04 & 0.23 & 0.71 \\
+ & Every 2nd day & 0.14 & 1.43 & 7.17 & 0.23 & 0.58 \\
+ & Weekly & 0.10 & 1.02 & 5.10 & 0.25 & 0.55 \\
+\hline
+Delta-gamma & Daily & 0.34 & 3.36 & 16.78 & 0.30 & 1.23 \\
+ & Every 2nd day & 0.20 & 1.98 & 9.88 & 0.29 & 0.82 \\
+ & Weekly & 0.14 & 1.39 & 6.95 & 0.31 & 0.81 \\
+\hline
+    \end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{6_transaction_costs.png}
+    \caption{RMSE without costs, total cost per hedge and RMSE with costs of 5\% for the ATM call, averaged over the expiries.}
+    \label{fig:costs}
+\end{figure}
+
+\todo{Analyse Table~\ref{tab:costs} and Figure~\ref{fig:costs}. Is hedging still worth it with 5\% costs? Which strategy and frequency would you choose with and without costs? Is 5\% realistic for a heavily traded fund?}
+
+%======================================================================
+\section{Portfolio of options}
+%======================================================================
+
+The portfolio is a butterfly made of three calls with the same expiry and strikes $K_1 < K_2 < K_3$:
+\begin{equation}
+    OP = C(K_1) - 2\,C(K_2) + C(K_3).
+\end{equation}
+The Greeks of a portfolio are the sums of the Greeks of its options, for example
+\begin{equation}
+    \Delta_{OP} = \Delta(K_1) - 2\,\Delta(K_2) + \Delta(K_3),
+    \label{eq:portfoliodelta}
+\end{equation}
+and in the same way for $\kappa_{OP}$ and $\Gamma_{OP}$. The example is the butterfly with strikes 55, 58 and 61 that expires on 17 July 2026 (Figure~\ref{fig:bprices}). The replicating option has the middle strike.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.8\textwidth]{butterfly_prices.png}
+    \caption{Price of XLE, value of the butterfly, and implied volatilities at the middle strike. Expiry 17 July 2026.}
+    \label{fig:bprices}
+\end{figure}
+
+\todo{What does an investor who buys a butterfly expect to happen? Why does its value rise so quickly at the end in Figure~\ref{fig:bprices}?}
+
+\subsection{Delta hedging a portfolio of options}
+
+The replicating portfolio contains $\alpha = \Delta_{OP}$ shares.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.85\textwidth]{butterfly_delta_daily.png}
+    \caption{Delta hedging the butterfly with daily rehedging: daily changes in $OP$ and $RE$ (top) and the hedging error $A$ (bottom). Expiry 17 July 2026.}
+    \label{fig:bdelta}
+\end{figure}
+
+\todo{Analyse Figure~\ref{fig:bdelta}. In June, $RE$ hardly moves although $OP$ does. Explain this with equation~\eqref{eq:portfoliodelta}. The butterfly also combines the bid-ask noise of three options. How does this affect the error?}
+
+\FloatBarrier
+\subsection{Delta-vega hedging a portfolio of options}
+
+The holdings are
+\begin{equation}
+    \eta = \frac{\kappa_{OP}}{\kappa^{\Rep}}, \qquad \alpha = \Delta_{OP} - \eta\, \Delta^{\Rep}.
+\end{equation}
+Delta-gamma hedging uses $\eta = \Gamma_{OP} / \Gamma^{\Rep}$ instead.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.85\textwidth]{butterfly_holdings.png}
+    \caption{Shares $\alpha$ and replicating options $\eta$ sold short when hedging the butterfly. Negative values are long positions. Expiry 17 July 2026, daily rehedging.}
+    \label{fig:bholdings}
+\end{figure}
+
+\todo{Analyse Figure~\ref{fig:bholdings}. Unlike for a single call, $\eta$ can be negative. Why? What does this say about the vega of a butterfly when XLE is close to the middle strike, and when it is far from it? What happens to delta-gamma hedging near expiry?}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.8\textwidth]{butterfly_daily.png}
+    \caption{Daily changes in $OP$ and $RE$ for each strategy, and the hedging errors $A$. Butterfly, expiry 17 July 2026, daily rehedging.}
+    \label{fig:bdaily}
+\end{figure}
+
+\todo{Does adding the replicating option improve the hedge in Figure~\ref{fig:bdaily}? One replicating option is used for three calls with different strikes. Is that enough?}
+
+\FloatBarrier
+\subsection{Error in the value of the replicating portfolio}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.85\textwidth]{butterfly_cumulative.png}
+    \caption{Cumulative change in $OP$ minus $RE$ for the butterfly, before transaction costs. Expiry 17 July 2026, daily rehedging.}
+    \label{fig:bcumulative}
+\end{figure}
+
+Tables~\ref{tab:ebutterfly} and~\ref{tab:rbutterfly} show the results over all nine expiries. The bottom row of Figure~\ref{fig:accuracy} shows each expiry.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Mean squared error $E$ for the butterfly: average over the expiries, with the standard deviation in parentheses.}
+    \label{tab:ebutterfly}
+    \begin{tabular}{lccc}
+        \hline
+        & Daily & Every 2nd day & Weekly \\
+        \hline
+\multicolumn{4}{l}{\textbf{Butterfly} (9 expiries)} \\
+\quad No hedge & 0.400 (0.296) & 0.400 (0.296) & 0.400 (0.296) \\
+\quad Delta & 0.365 (0.316) & 0.377 (0.318) & 0.374 (0.297) \\
+\quad Delta-vega & 0.389 (0.325) & 0.413 (0.325) & 0.411 (0.317) \\
+\quad Delta-gamma & 0.483 (0.379) & 0.520 (0.376) & 0.498 (0.378) \\
+\hline
+    \end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+    \centering
+    \caption{RMSE in dollars for the butterfly with daily rehedging. The columns are as in Table~\ref{tab:rsingle}.}
+    \label{tab:rbutterfly}
+    \begin{tabular}{lcccc}
+        \hline
+        & Mean RMSE & SD of RMSE & Risk left & Better than delta \\
+        \hline
+\multicolumn{5}{l}{\textbf{Butterfly}} \\
+\quad No hedge & 0.59 & 0.23 & 1.00 & -- \\
+\quad Delta & 0.55 & 0.26 & 0.90 & -- \\
+\quad Delta-vega & 0.57 & 0.28 & 0.92 & 5 of 9 \\
+\quad Delta-gamma & 0.63 & 0.31 & 1.03 & 3 of 9 \\
+\hline
+    \end{tabular}
+\end{table}
+
+\todo{Analyse Figure~\ref{fig:bcumulative} and Tables~\ref{tab:ebutterfly} and~\ref{tab:rbutterfly}. How much risk do the hedges remove, compared with the single calls in Table~\ref{tab:rsingle}? Why is the butterfly harder to hedge?}
+
+%======================================================================
+\section{Conclusions}
+%======================================================================
+
+\todo{Your main conclusions: which strategy worked best, how much did the rehedging frequency and the strike matter, and what happened when costs were added? Where did the results differ from theory?}
+
+\todo{Limitations. Choose the ones that matter most and say how they affect your results: wide bid-ask spreads; missing implied volatilities; only ten expiries, whose hedging periods overlap; strikes that are not the same for every expiry, and in March, May (ITM) and June (OTM) equal the ATM strike; Black--Scholes assumes European options without dividends, but XLE options are American and XLE pays dividends; a constant interest rate.}
+
+\todo{What would you do differently, or try next?}
+
+%======================================================================
+\begin{thebibliography}{9}
+%======================================================================
+
+\bibitem{blackscholes}
+Black, F. and Scholes, M. (1973). The Pricing of Options and Corporate Liabilities. \textit{Journal of Political Economy}, 81(3), 637--654.
+
+\bibitem{fred}
+Federal Reserve Bank of St. Louis (2026). 3-Month Treasury Bill Secondary Market Rate, Discount Basis (DTB3). FRED. \url{https://fred.stlouisfed.org/series/DTB3}
+
+\bibitem{assignment}
+Kaila, R. and Toepfer, E. (2026). Hedging call options: Assignment with real data. TU-E2211 Financial Risk Management I, Aalto University.
+
+\bibitem{occ}
+Options Clearing Corporation (2025). Information Memo 57734: Energy Select Sector SPDR ETF, 2-for-1 split. 25 November 2025.
+
+\bibitem{refinitiv}
+Refinitiv Workspace (2026). Daily prices of XLE and XLE options. Downloaded 15 December 2026.
+
+\end{thebibliography}
+
+\todo{Add the course book or lecture slides if you use them, and cite them in the text.}
+
+%======================================================================
+\appendix
+\section{Python code}
+%======================================================================
+
+The code is submitted as separate files:
+\begin{itemize}
+    \item \texttt{FiRMa1\_hedging.ipynb}: downloads the prices, calculates the hedges, and makes the tables and figures
+    \item \texttt{option\_ric\_tools.py}: helper file provided by the course for finding the option codes in Refinitiv.
+\end{itemize}
+
+\todo{If the course requires it, state here how you used AI tools.}
+
+\end{document}
