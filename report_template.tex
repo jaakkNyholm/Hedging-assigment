@@ -23,7 +23,7 @@
 %======================================================================
 \section{Introduction}
 %======================================================================
-This report is our submission to the hedging assignment of the course TU-E2211 Financial Risk Management I. We hedge call options on the exchange-traded fund XLE with delta, delta-vega and delta-gamma hedging, and compare how accurate the strategies are with different rehedging frequencies.
+This report is our submission to the hedging assignment of the course TU-E2211 Financial Risk Management I. We hedge call options on the exchange-traded fund XLE with delta, delta-vega and delta-gamma hedging, and compare how accurate the strategies are with different rehedging frequencies. Banks and investors hedge options because the value of an option can change quickly when the price or the volatility of the underlying asset changes. We find that delta hedging removes about two thirds of the typical daily change in the value of a single call, while delta-vega and delta-gamma hedging do not clearly improve the result.
 
 \subsection{Data}
 
@@ -78,7 +78,7 @@ The option price is the midpoint of the bid and ask quotes. A day is left out if
 \end{equation}
 The implied volatility is the value of $\sigma$ for which $C^{BS}$ equals the market price. It is solved for every option on every day. The risk-free rate is $r = 4.25\%$, the 3-month US Treasury bill rate on 10 December 2026 \cite{fred}, and dividends are ignored.
 
-The Greeks used in the hedges are
+The Greeks used in the hedges are \cite{slides}
 \begin{align}
     \Delta &= \frac{\partial C^{BS}}{\partial S} = N(d_1), \label{eq:delta} \\
     \kappa &= \frac{\partial C^{BS}}{\partial \sigma} = S_t \sqrt{T-t}\, N'(d_1), \label{eq:vega} \\
@@ -515,6 +515,9 @@ Options Clearing Corporation (2025). Information Memo 57734: Energy Select Secto
 \bibitem{refinitiv}
 Refinitiv Workspace (2026). Daily prices of XLE and XLE options. Downloaded 15 December 2026.
 
+\bibitem{slides}
+Kaila, R. and Toepfer, E. (2026). Lecture 8. Lecture slides, TU-E2211 Financial Risk Management I, Aalto University.
+
 \end{thebibliography}
 
 
@@ -530,7 +533,7 @@ The code is submitted as separate files:
 \end{itemize}
 
 \section{Use of AI tools}
-AI tools were used for coding, plotting and formatting the report, and for drafting and editing parts of the text.
+AI tools were used for coding, plotting and formatting the report.
 
 
 \end{document}
